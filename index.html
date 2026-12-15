@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rutina de Limpieza • Hogar</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #fdf5fb;
+      --card: #ffffff;
+      --primary: #8b5cf6;
+      --primary-dark: #6d28d9;
+      --accent: #ec4899;
+      --accent-soft: #fce7f3;
+      --text: #2a1b3d;
+      --muted: #6b5b7b;
+      --border: #eddbf7;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      transition: background-color 0.35s ease;
+    }
+
+    .dynamic-header {
+      background: linear-gradient(135deg, var(--primary-dark), var(--primary), var(--accent));
+      box-shadow: 0 10px 25px -5px rgba(139, 92, 246, 0.35);
+      transition: background 0.35s ease, box-shadow 0.35s ease;
+    }
+
+    .dynamic-card {
+      background-color: var(--card);
+      border: 1px solid var(--border);
+      transition: border-color 0.3s ease;
+    }
+
+    .dynamic-primary-text {
+      color: var(--primary-dark);
+      transition: color 0.3s ease;
+    }
+
+    .dynamic-badge {
+      background-color: var(--accent-soft);
+      color: var(--accent);
+      transition: background-color 0.3s ease, color 0.3s ease;
+    }
+
+    .dynamic-btn-preset {
+      background-color: var(--accent-soft);
+      color: var(--primary-dark);
+    }
+
+    .dynamic-btn-primary {
+      background-color: var(--primary);
+      color: #ffffff;
+    }
+
+    .dynamic-btn-accent {
+      background-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .week-btn.active {
+      background-color: var(--primary-dark);
+      color: #ffffff;
+      border-color: var(--primary-dark);
+    }
+
+    .day-btn {
+      border-width: 1.5px;
+      background-color: var(--card);
+      color: var(--text);
+    }
+
+    .day-btn[data-day="1"] { border-color: #c4b5fd; }
+    .day-btn[data-day="2"] { border-color: #d8b4fe; }
+    .day-btn[data-day="3"] { border-color: #e879f9; }
+    .day-btn[data-day="4"] { border-color: #f472b6; }
+    .day-btn[data-day="5"] { border-color: #fb7185; }
+    .day-btn[data-day="6"] { border-color: #f0abfc; }
+    .day-btn[data-day="0"] { border-color: #ddd6fe; }
+
+    .day-btn.active {
+      background-color: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+      box-shadow: 0 4px 12px rgba(219, 39, 119, 0.28);
+    }
+
+    .day-btn.is-today::after {
+      content: "HOY";
+      position: absolute;
+      top: -8px;
+      right: 2px;
+      background-color: var(--primary-dark);
+      color: #ffffff;
+      font-size: 0.58rem;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 6px;
+      letter-spacing: 0.02em;
+    }
+
+    .task-row {
+      background-color: var(--bg);
+      border: 1px solid var(--border);
+      transition: background-color 0.25s ease, border-color 0.25s ease, opacity 0.2s ease;
+    }
+
+    .task-row.done {
+      opacity: 0.62;
+      background-color: #f5effa;
+    }
+
+    .task-row.done .task-text {
+      text-decoration: line-through;
+      color: var(--muted);
+    }
+
+    input[type="checkbox"] {
+      accent-color: var(--accent);
+    }
+
+    .edit-actions {
+      display: none;
+    }
+
+    body.editing .edit-actions {
+      display: flex;
+    }
+
+    .add-task-row {
+      display: none;
+    }
+
+    body.editing .add-task-row {
+      display: flex;
+    }
+  </style>
+</head>
+<body class="min-h-screen p-4 sm:p-6">
+
+  <div class="max-w-3xl mx-auto">
+    <!-- Encabezado Principal -->
+    <header class="dynamic-header text-white p-5 sm:p-6 rounded-2xl mb-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div>
+          <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Rutina de Limpieza</h1>
+          <p class="text-xs sm:text-sm text-white/85 mt-0.5">Organización semanal por bloques 10 / 25 / 25 min</p>
+        </div>
+        <div id="fecha-actual" class="text-xs sm:text-sm font-medium bg-white/20 backdrop-blur-sm px-3.5 py-1.5 rounded-full self-start sm:self-center">
+          Cargando fecha...
+        </div>
+      </div>
+    </header>
+
+    <!-- Barra de Temporizador -->
+    <section class="dynamic-card rounded-2xl p-4 mb-4 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+      <div class="flex items-center gap-3">
+        <div class="dynamic-primary-text text-3xl font-extrabold tabular-nums tracking-tight" id="timer-display">25:00</div>
+        <span id="timer-status-badge" class="hidden text-xs font-semibold px-2.5 py-1 rounded-full dynamic-badge">En curso</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <button type="button" class="dynamic-btn-preset px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold active:scale-95 transition" onclick="setTimer(10)">10m</button>
+        <button type="button" class="dynamic-btn-preset px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold active:scale-95 transition" onclick="setTimer(25)">25m</button>
+        <button type="button" class="dynamic-btn-preset px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold active:scale-95 transition" onclick="setTimer(50)">50m</button>
+        <button type="button" id="btn-toggle-timer" class="dynamic-btn-primary px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold active:scale-95 transition shadow-sm" onclick="toggleTimer()">Iniciar</button>
+        <button type="button" class="bg-purple-100/80 text-purple-900 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold active:scale-95 transition" onclick="resetTimer()">Reiniciar</button>
+      </div>
+    </section>
+
+    <!-- Barra de Edición y Progreso -->
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+      <div id="weekly-progress-text" class="text-xs sm:text-sm font-semibold dynamic-primary-text">
+        Progreso semanal: 0%
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="button" id="btn-factory" onclick="openConfirmResetModal()" class="hidden bg-rose-100 text-rose-800 px-3 py-1.5 rounded-xl text-xs font-semibold hover:bg-rose-200 transition">
+          Restaurar predeterminadas
+        </button>
+        <button type="button" id="btn-edit-toggle" onclick="toggleEditMode()" class="bg-white border border-purple-300 dynamic-primary-text px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold shadow-sm hover:opacity-90 transition">
+          Editar tareas
+        </button>
+      </div>
+    </div>
+
+    <!-- Selector de Semana (1 a 4) -->
+    <nav aria-label="Selector de semana" class="grid grid-cols-4 gap-2 mb-3">
+      <button type="button" class="week-btn dynamic-card py-2 px-2 rounded-xl text-xs sm:text-sm font-semibold text-center transition" data-week="1" onclick="selectWeek(1)">Semana 1</button>
+      <button type="button" class="week-btn dynamic-card py-2 px-2 rounded-xl text-xs sm:text-sm font-semibold text-center transition" data-week="2" onclick="selectWeek(2)">Semana 2</button>
+      <button type="button" class="week-btn dynamic-card py-2 px-2 rounded-xl text-xs sm:text-sm font-semibold text-center transition" data-week="3" onclick="selectWeek(3)">Semana 3</button>
+      <button type="button" class="week-btn dynamic-card py-2 px-2 rounded-xl text-xs sm:text-sm font-semibold text-center transition" data-week="4" onclick="selectWeek(4)">Semana 4</button>
+    </nav>
+
+    <!-- Pestañas de Días -->
+    <nav aria-label="Selector de día" class="grid grid-cols-7 gap-1.5 sm:gap-2 mb-5">
+      <button type="button" class="day-btn relative py-2.5 px-1 rounded-xl text-xs sm:text-sm font-bold text-center transition" data-day="1" onclick="selectDay(1)">Lun</button>
+      <button type="button" class="day-btn relative py-2.5 px-1 rounded-xl text-xs sm:text-sm font-bold text-center transition" data-day="2" onclick="selectDay(2)">Mar</button>
+      <button type="button" class="day-btn relative py-2.5 px-1 rounded-xl text-xs sm:text-sm font-bold text-center transition" data-day="3" onclick="selectDay(3)">Mié</button>
+      <button type="button" class="day-btn relative py-2.5 px-1 rounded-xl text-xs sm:text-sm font-bold text-center transition" data-day="4" onclick="selectDay(4)">Jue</button>
+      <button type="button" class="day-btn relative py-2.5 px-1 rounded-xl text-xs sm:text-sm font-bold text-center transition" data-day="5" onclick="selectDay(5)">Vie</button>
+      <button type="button" class="day-btn relative py-2.5 px-1 rounded-xl text-xs sm:text-sm font-bold text-center transition" data-day="6" onclick="selectDay(6)">Sáb</button>
+      <button type="button" class="day-btn relative py-2.5 px-1 rounded-xl text-xs sm:text-sm font-bold text-center transition" data-day="0" onclick="selectDay(0)">Dom</button>
+    </nav>
+
+    <!-- Contenido Dinámico de Tareas -->
+    <main id="app-content" class="space-y-4"></main>
+  </div>
+
+  <!-- Modal Personalizado (Notificaciones / Edición / Confirmación sin usar alert/confirm) -->
+  <div id="custom-modal" class="fixed inset-0 bg-black/45 backdrop-blur-xs hidden items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-purple-100">
+      <h3 id="modal-title" class="text-lg font-bold dynamic-primary-text mb-2">Aviso</h3>
+      <p id="modal-message" class="text-sm text-gray-600 mb-3"></p>
+      <input type="text" id="modal-input" class="hidden w-full border border-purple-300 rounded-xl px-3.5 py-2 text-sm mb-4 focus:outline-none focus:ring-2 focus:ring-pink-400" />
+      <div class="flex justify-end gap-2">
+        <button type="button" id="modal-cancel-btn" onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-gray-100 text-gray-700 hover:bg-gray-200 transition">Cancelar</button>
+        <button type="button" id="modal-confirm-btn" class="dynamic-btn-accent px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold hover:opacity-90 transition">Aceptar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Paleta Morado con Rosa: un matiz distinto para cada día
+    const TEMAS_DIA = {
+      1: { // Lunes: Violeta / Rosa
+        bg: "#f8f5ff",
+        primary: "#7c3aed",
+        primaryDark: "#5b21b6",
+        accent: "#d946ef",
+        accentSoft: "#fae8ff",
+        border: "#e9d5ff"
+      },
+      2: { // Martes: Amatista / Fucsia
+        bg: "#faf5ff",
+        primary: "#9333ea",
+        primaryDark: "#6b21a8",
+        accent: "#ec4899",
+        accentSoft: "#fce7f3",
+        border: "#f3e8ff"
+      },
+      3: { // Miércoles: Orquídea / Magenta
+        bg: "#fdf4ff",
+        primary: "#c026d3",
+        primaryDark: "#86198f",
+        accent: "#db2777",
+        accentSoft: "#fce7f3",
+        border: "#f5d0fe"
+      },
+      4: { // Jueves: Magenta / Rosa chicle
+        bg: "#fdf2f8",
+        primary: "#db2777",
+        primaryDark: "#9d174d",
+        accent: "#9333ea",
+        accentSoft: "#f3e8ff",
+        border: "#fbcfe8"
+      },
+      5: { // Viernes: Rosa frambuesa / Ciruela
+        bg: "#fff1f2",
+        primary: "#e11d48",
+        primaryDark: "#881337",
+        accent: "#a21caf",
+        accentSoft: "#fae8ff",
+        border: "#fecdd3"
+      },
+      6: { // Sábado: Lila pastel / Rosa lavanda
+        bg: "#faf6ff",
+        primary: "#a855f7",
+        primaryDark: "#7e22ce",
+        accent: "#f43f5e",
+        accentSoft: "#ffe4e6",
+        border: "#e9d5ff"
+      },
+      0: { // Domingo: Lavanda / Rosa palo
+        bg: "#f7f5ff",
+        primary: "#8b5cf6",
+        primaryDark: "#4c1d95",
+        accent: "#ec4899",
+        accentSoft: "#fce7f3",
+        border: "#ddd6fe"
+      }
+    };
+
+    // Rutina predeterminada completa
+    const RUTINA_DEFAULT = {
+      mantenimientoDiario: [
+        "Recoger platos/vasos y despejar superficies",
+        "Revisar platos y agua de los perritos",
+        "Sacar basura orgánica o del baño si está llena",
+        "Barrido rápido en zonas de paso"
+      ],
+      dias: {
+        1: {
+          nombre: "Lunes • Planta Baja: Sala y Comedor",
+          zona: [
+            "Sacudir mueble de TV, mesa de comedor y repisas",
+            "Acomodar cojines y doblar mantas de la sala",
+            "Barrer y trapear sala y comedor"
+          ],
+          profunda: {
+            1: "Limpiar a fondo mueble de TV, cables y adornos",
+            2: "Lavar fundas de cojines y limpiar sillas del comedor",
+            3: "Limpiar puertas, apagadores y rodapiés de planta baja",
+            4: "Desempolvar cortinas/persianas y ventanas de sala"
+          }
+        },
+        2: {
+          nombre: "Martes • Planta Baja: Cocina",
+          zona: [
+            "Lavar trastes acumulados y limpiar tarja",
+            "Limpiar estufa, barra y superficies de preparación",
+            "Barrer y trapear piso de cocina"
+          ],
+          profunda: {
+            1: "Limpiar interior del refrigerador y tirar caducados",
+            2: "Ordenar y limpiar alacena / mueble de madera",
+            3: "Desengrasar campana, azulejos y horno/microondas",
+            4: "Limpiar bote de basura a fondo y organizar despensa"
+          }
+        },
+        3: {
+          nombre: "Miércoles • Planta Baja: Baño y Recámara PB",
+          zona: [
+            "Lavar lavabo, espejo y taza del baño de planta baja",
+            "Tender cama y recoger ropa/objetos en recámara PB",
+            "Barrer y trapear baño y recámara PB"
+          ],
+          profunda: {
+            1: "Tallar azulejos y pisos del baño de planta baja",
+            2: "Organizar cajones y superficies de recámara PB",
+            3: "Cambiar sábanas de recámara PB",
+            4: "Limpiar debajo de la cama y detrás de muebles PB"
+          }
+        },
+        4: {
+          nombre: "Jueves • Planta Alta: Cuarto de los Perritos",
+          zona: [
+            "Recoger y barrer pelos/pelusas del cuarto de los perritos",
+            "Limpiar mesita, platos y área de comida",
+            "Trapear con limpiador seguro para mascotas y ventilar"
+          ],
+          profunda: {
+            1: "Lavar fundas de camas y cobijas de los perritos",
+            2: "Desinfectar platos, juguetes y mesita a fondo",
+            3: "Limpiar ventanas, marcos y rincones del cuarto",
+            4: "Reorganizar insumos, premios y accesorios de mascotas"
+          }
+        },
+        5: {
+          nombre: "Viernes • Planta Alta: Recámara Grande y Baño Completo",
+          zona: [
+            "Despejar y limpiar tocador (vanity) y espejos",
+            "Lavar lavabo, taza y regadera del baño completo",
+            "Tender cama, barrer y trapear recámara grande y baño"
+          ],
+          profunda: {
+            1: "Organizar productos de skincare y maquillaje del tocador",
+            2: "Tallar cancel/cortina de regadera y azulejos del baño",
+            3: "Cambiar sábanas y fundas de almohada de cama grande",
+            4: "Ordenar clóset y limpiar polvo en partes altas"
+          }
+        },
+        6: {
+          nombre: "Sábado • Día de Lavandería",
+          zona: [
+            "Separar ropa blanca, de color y prendas delicadas",
+            "Lavar cargas de ropa de la semana",
+            "Lavar toallas de baño, trapos de cocina y ropa de cama",
+            "Tender / secar la ropa recién lavada",
+            "Doblar y guardar toda la ropa limpia en su lugar",
+            "Limpiar filtro de lavadora y dejar cesto vacío"
+          ],
+          profunda: null
+        },
+        0: {
+          nombre: "Domingo • Día de Descanso",
+          zona: [],
+          profunda: null
+        }
+      }
+    };
+
+    // Estado global
+    let rutinaData = JSON.parse(localStorage.getItem("rutina_personalizada_v2")) || JSON.parse(JSON.stringify(RUTINA_DEFAULT));
+    let completedTasks = {};
+    let selectedDay = new Date().getDay();
+    let selectedWeek = Math.min(4, Math.ceil(new Date().getDate() / 7));
+    let isEditing = false;
+
+    // Obtener identificador único del lunes de la semana actual para reinicio semanal
+    function getSemanaId(fecha) {
+      const d = new Date(fecha.getFullYear(), fecha.getMonth(), fecha.getDate());
+      const dia = d.getDay();
+      const diffLunes = d.getDate() - dia + (dia === 0 ? -6 : 1);
+      const lunes = new Date(d.setDate(diffLunes));
+      return `${lunes.getFullYear()}-${lunes.getMonth() + 1}-${lunes.getDate()}`;
+    }
+
+    // Reinicio semanal automático en localStorage
+    function initWeeklyCheckState() {
+      try {
+        const semanaActualId = getSemanaId(new Date());
+        const semanaGuardada = localStorage.getItem("ultima_semana_limpieza");
+
+        if (semanaGuardada !== semanaActualId) {
+          completedTasks = {};
+          localStorage.setItem("tareas_completadas_v2", JSON.stringify(completedTasks));
+          localStorage.setItem("ultima_semana_limpieza", semanaActualId);
+        } else {
+          completedTasks = JSON.parse(localStorage.getItem("tareas_completadas_v2")) || {};
+        }
+      } catch (e) {
+        completedTasks = {};
+      }
+    }
+
+    function applyDayTheme(day) {
+      const tema = TEMAS_DIA[day] || TEMAS_DIA[1];
+      const root = document.documentElement;
+      root.style.setProperty("--bg", tema.bg);
+      root.style.setProperty("--primary", tema.primary);
+      root.style.setProperty("--primary-dark", tema.primaryDark);
+      root.style.setProperty("--accent", tema.accent);
+      root.style.setProperty("--accent-soft", tema.accentSoft);
+      root.style.setProperty("--border", tema.border);
+    }
+
+    function saveRutina() {
+      try {
+        localStorage.setItem("rutina_personalizada_v2", JSON.stringify(rutinaData));
+      } catch (e) {}
+    }
+
+    function saveCompleted() {
+      try {
+        localStorage.setItem("tareas_completadas_v2", JSON.stringify(completedTasks));
+      } catch (e) {}
+    }
+
+    function updateHeaderDate() {
+      const hoy = new Date();
+      const opciones = { weekday: 'long', day: 'numeric', month: 'long' };
+      let fechaFormateada = hoy.toLocaleDateString('es-MX', opciones);
+      fechaFormateada = fechaFormateada.charAt(0).toUpperCase() + fechaFormateada.slice(1);
+      const semanaReal = Math.min(4, Math.ceil(hoy.getDate() / 7));
+
+      document.getElementById("fecha-actual").textContent = `${fechaFormateada} • Semana ${semanaReal} del mes`;
+
+      const diaReal = hoy.getDay();
+      document.querySelectorAll(".day-btn").forEach(btn => {
+        if (parseInt(btn.dataset.day, 10) === diaReal) {
+          btn.classList.add("is-today");
+        }
+      });
+    }
+
+    function selectDay(day) {
+      selectedDay = day;
+      render();
+    }
+
+    function selectWeek(week) {
+      selectedWeek = week;
+      render();
+    }
+
+    function toggleTask(taskKey) {
+      completedTasks[taskKey] = !completedTasks[taskKey];
+      saveCompleted();
+      render();
+    }
+
+    function toggleEditMode() {
+      isEditing = !isEditing;
+      document.body.classList.toggle("editing", isEditing);
+      const btn = document.getElementById("btn-edit-toggle");
+      const btnFactory = document.getElementById("btn-factory");
+      btn.textContent = isEditing ? "Listo" : "Editar tareas";
+      if (isEditing) {
+        btn.classList.add("dynamic-btn-primary");
+        btnFactory.classList.remove("hidden");
+      } else {
+        btn.classList.remove("dynamic-btn-primary");
+        btnFactory.classList.add("hidden");
+      }
+    }
+
+    function addTask(section) {
+      const input = document.getElementById(`input-${section}`);
+      if (!input) return;
+      const texto = input.value.trim();
+      if (!texto) return;
+
+      if (section === "diario") {
+        rutinaData.mantenimientoDiario.push(texto);
+      } else if (section === "zona") {
+        rutinaData.dias[selectedDay].zona.push(texto);
+      }
+      saveRutina();
+      render();
+    }
+
+    // Sistema de Modal limpio (reemplaza alert / prompt / confirm)
+    function openModal({ title, message, showInput = false, inputValue = "", showCancel = false, confirmText = "Aceptar", onConfirm = null }) {
+      const modal = document.getElementById("custom-modal");
+      const modalTitle = document.getElementById("modal-title");
+      const modalMsg = document.getElementById("modal-message");
+      const modalInput = document.getElementById("modal-input");
+      const cancelBtn = document.getElementById("modal-cancel-btn");
+      const confirmBtn = document.getElementById("modal-confirm-btn");
+
+      modalTitle.textContent = title;
+      modalMsg.textContent = message;
+
+      if (showInput) {
+        modalInput.classList.remove("hidden");
+        modalInput.value = inputValue;
+      } else {
+        modalInput.classList.add("hidden");
+      }
+
+      if (showCancel) {
+        cancelBtn.classList.remove("hidden");
+      } else {
+        cancelBtn.classList.add("hidden");
+      }
+
+      confirmBtn.textContent = confirmText;
+      confirmBtn.onclick = () => {
+        const val = modalInput.value;
+        closeModal();
+        if (onConfirm) onConfirm(val);
+      };
+
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+      if (showInput) {
+        setTimeout(() => modalInput.focus(), 50);
+      }
+    }
+
+    function closeModal() {
+      const modal = document.getElementById("custom-modal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    function editTask(section, index) {
+      let actual = "";
+      if (section === "diario") actual = rutinaData.mantenimientoDiario[index];
+      if (section === "zona") actual = rutinaData.dias[selectedDay].zona[index];
+      if (section === "profunda") actual = rutinaData.dias[selectedDay].profunda[selectedWeek];
+
+      openModal({
+        title: "Editar tarea",
+        message: "Modifica el texto de la tarea:",
+        showInput: true,
+        inputValue: actual,
+        showCancel: true,
+        confirmText: "Guardar",
+        onConfirm: (nuevo) => {
+          if (!nuevo || nuevo.trim() === "") return;
+          if (section === "diario") rutinaData.mantenimientoDiario[index] = nuevo.trim();
+          if (section === "zona") rutinaData.dias[selectedDay].zona[index] = nuevo.trim();
+          if (section === "profunda") rutinaData.dias[selectedDay].profunda[selectedWeek] = nuevo.trim();
+          saveRutina();
+          render();
+        }
+      });
+    }
+
+    function deleteTask(section, index) {
+      if (section === "diario") rutinaData.mantenimientoDiario.splice(index, 1);
+      if (section === "zona") rutinaData.dias[selectedDay].zona.splice(index, 1);
+      saveRutina();
+      render();
+    }
+
+    function openConfirmResetModal() {
+      openModal({
+        title: "Restaurar tareas",
+        message: "¿Deseas restaurar todas las tareas a la lista original predeterminada?",
+        showCancel: true,
+        confirmText: "Restaurar",
+        onConfirm: () => {
+          rutinaData = JSON.parse(JSON.stringify(RUTINA_DEFAULT));
+          saveRutina();
+          render();
+        }
+      });
+    }
+
+    function updateWeeklyProgress() {
+      let total = 0;
+      let done = 0;
+
+      // Lunes a Viernes
+      for (let d = 1; d <= 5; d++) {
+        rutinaData.mantenimientoDiario.forEach((_, idx) => {
+          total++;
+          if (completedTasks[`d${d}-m${idx}`]) done++;
+        });
+        rutinaData.dias[d].zona.forEach((_, idx) => {
+          total++;
+          if (completedTasks[`d${d}-z${idx}`]) done++;
+        });
+        total++;
+        if (completedTasks[`d${d}-w${selectedWeek}-prof`]) done++;
+      }
+
+      // Sábado
+      rutinaData.dias[6].zona.forEach((_, idx) => {
+        total++;
+        if (completedTasks[`sab-${idx}`]) done++;
+      });
+
+      const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+      document.getElementById("weekly-progress-text").textContent = `Progreso semanal: ${done}/${total} (${pct}%)`;
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement("div");
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    function renderTaskItem(key, text, section, index, canDelete) {
+      const checked = !!completedTasks[key];
+      return `
+        <li class="task-row ${checked ? "done" : ""} flex items-center justify-between gap-2.5 p-3 rounded-xl">
+          <label class="flex items-center gap-3 flex-1 cursor-pointer select-none">
+            <input type="checkbox" class="w-5 h-5 rounded cursor-pointer shrink-0" ${checked ? "checked" : ""} onchange="toggleTask('${key}')">
+            <span class="task-text text-sm sm:text-base leading-snug">${escapeHtml(text)}</span>
+          </label>
+          <div class="edit-actions items-center gap-1.5 shrink-0">
+            <button type="button" class="dynamic-btn-preset px-2.5 py-1 rounded-lg text-xs font-semibold" onclick="editTask('${section}', ${index})">Editar</button>
+            ${canDelete ? `<button type="button" class="bg-rose-100 text-rose-700 px-2.5 py-1 rounded-lg text-xs font-semibold" onclick="deleteTask('${section}', ${index})">Borrar</button>` : ""}
+          </div>
+        </li>
+      `;
+    }
+
+    function render() {
+      applyDayTheme(selectedDay);
+      updateWeeklyProgress();
+
+      document.querySelectorAll(".day-btn").forEach(btn => {
+        btn.classList.toggle("active", parseInt(btn.dataset.day, 10) === selectedDay);
+      });
+      document.querySelectorAll(".week-btn").forEach(btn => {
+        btn.classList.toggle("active", parseInt(btn.dataset.week, 10) === selectedWeek);
+      });
+
+      const main = document.getElementById("app-content");
+      const infoDia = rutinaData.dias[selectedDay];
+
+      // Domingo: Descanso
+      if (selectedDay === 0) {
+        main.innerHTML = `
+          <div class="dynamic-card rounded-2xl p-8 text-center shadow-sm">
+            <div class="inline-flex items-center justify-center w-14 h-14 rounded-full dynamic-badge text-2xl mb-3">🌸</div>
+            <h2 class="text-xl font-bold dynamic-primary-text mb-2">${escapeHtml(infoDia.nombre)}</h2>
+            <p class="text-sm text-gray-600 max-w-md mx-auto">Hoy no hay limpieza programada. Disfruta tu descanso y recarga energía para la siguiente semana.</p>
+          </div>
+        `;
+        return;
+      }
+
+      // Sábado: Lavandería
+      if (selectedDay === 6) {
+        main.innerHTML = `
+          <section class="dynamic-card rounded-2xl p-4 sm:p-5 shadow-sm">
+            <div class="flex items-center justify-between gap-2 mb-3.5">
+              <h2 class="text-base sm:text-lg font-bold dynamic-primary-text">${escapeHtml(infoDia.nombre)}</h2>
+              <span class="dynamic-badge text-xs font-bold px-3 py-1 rounded-full shrink-0">Sábado</span>
+            </div>
+            <ul class="space-y-2.5">
+              ${infoDia.zona.map((tarea, idx) => renderTaskItem(`sab-${idx}`, tarea, "zona", idx, true)).join("")}
+            </ul>
+            <div class="add-task-row mt-3.5 gap-2">
+              <input type="text" id="input-zona" onkeydown="if(event.key==='Enter') addTask('zona')" placeholder="Agregar tarea de lavandería..." class="flex-1 border border-purple-200 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400">
+              <button type="button" class="dynamic-btn-accent px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold" onclick="addTask('zona')">Agregar</button>
+            </div>
+          </section>
+        `;
+        return;
+      }
+
+      // Lunes a Viernes: 3 Tarjetas (10m / 25m / 25m)
+      const tareaProfunda = infoDia.profunda[selectedWeek];
+
+      main.innerHTML = `
+        <section class="dynamic-card rounded-2xl p-4 sm:p-5 shadow-sm">
+          <div class="flex items-center justify-between gap-2 mb-3.5">
+            <h2 class="text-base sm:text-lg font-bold dynamic-primary-text">1. Mantenimiento Rápido</h2>
+            <span class="dynamic-badge text-xs font-bold px-3 py-1 rounded-full shrink-0">10 min</span>
+          </div>
+          <ul class="space-y-2.5">
+            ${rutinaData.mantenimientoDiario.map((tarea, idx) => renderTaskItem(`d${selectedDay}-m${idx}`, tarea, "diario", idx, true)).join("")}
+          </ul>
+          <div class="add-task-row mt-3.5 gap-2">
+            <input type="text" id="input-diario" onkeydown="if(event.key==='Enter') addTask('diario')" placeholder="Agregar tarea diaria rápida..." class="flex-1 border border-purple-200 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400">
+            <button type="button" class="dynamic-btn-accent px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold" onclick="addTask('diario')">Agregar</button>
+          </div>
+        </section>
+
+        <section class="dynamic-card rounded-2xl p-4 sm:p-5 shadow-sm">
+          <div class="flex items-center justify-between gap-2 mb-3.5">
+            <h2 class="text-base sm:text-lg font-bold dynamic-primary-text">2. ${escapeHtml(infoDia.nombre)}</h2>
+            <span class="dynamic-badge text-xs font-bold px-3 py-1 rounded-full shrink-0">25 min</span>
+          </div>
+          <ul class="space-y-2.5">
+            ${infoDia.zona.map((tarea, idx) => renderTaskItem(`d${selectedDay}-z${idx}`, tarea, "zona", idx, true)).join("")}
+          </ul>
+          <div class="add-task-row mt-3.5 gap-2">
+            <input type="text" id="input-zona" onkeydown="if(event.key==='Enter') addTask('zona')" placeholder="Agregar tarea para este día..." class="flex-1 border border-purple-200 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400">
+            <button type="button" class="dynamic-btn-accent px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold" onclick="addTask('zona')">Agregar</button>
+          </div>
+        </section>
+
+        <section class="dynamic-card rounded-2xl p-4 sm:p-5 shadow-sm">
+          <div class="flex items-center justify-between gap-2 mb-3.5">
+            <h2 class="text-base sm:text-lg font-bold dynamic-primary-text">3. Limpieza Profunda (Semana ${selectedWeek})</h2>
+            <span class="dynamic-badge text-xs font-bold px-3 py-1 rounded-full shrink-0">25 min</span>
+          </div>
+          <ul class="space-y-2.5">
+            ${renderTaskItem(`d${selectedDay}-w${selectedWeek}-prof`, tareaProfunda, "profunda", 0, false)}
+          </ul>
+        </section>
+      `;
+    }
+
+    // Lógica del Temporizador
+    let timerSeconds = 25 * 60;
+    let defaultSeconds = 25 * 60;
+    let timerInterval = null;
+
+    function updateTimerDisplay() {
+      const mins = String(Math.floor(timerSeconds / 60)).padStart(2, "0");
+      const secs = String(timerSeconds % 60).padStart(2, "0");
+      document.getElementById("timer-display").textContent = `${mins}:${secs}`;
+    }
+
+    function setTimer(minutes) {
+      clearInterval(timerInterval);
+      timerInterval = null;
+      document.getElementById("btn-toggle-timer").textContent = "Iniciar";
+      document.getElementById("timer-status-badge").classList.add("hidden");
+      defaultSeconds = minutes * 60;
+      timerSeconds = defaultSeconds;
+      updateTimerDisplay();
+    }
+
+    function toggleTimer() {
+      const btn = document.getElementById("btn-toggle-timer");
+      const badge = document.getElementById("timer-status-badge");
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+        btn.textContent = "Continuar";
+        badge.textContent = "En pausa";
+      } else {
+        btn.textContent = "Pausar";
+        badge.textContent = "En curso";
+        badge.classList.remove("hidden");
+        timerInterval = setInterval(() => {
+          if (timerSeconds > 0) {
+            timerSeconds--;
+            updateTimerDisplay();
+          } else {
+            clearInterval(timerInterval);
+            timerInterval = null;
+            btn.textContent = "Iniciar";
+            badge.classList.add("hidden");
+            openModal({
+              title: "¡Tiempo terminado!",
+              message: "Completaste el bloque de tiempo de limpieza. ¡Excelente trabajo!",
+              confirmText: "Genial"
+            });
+          }
+        }, 1000);
+      }
+    }
+
+    function resetTimer() {
+      clearInterval(timerInterval);
+      timerInterval = null;
+      document.getElementById("btn-toggle-timer").textContent = "Iniciar";
+      document.getElementById("timer-status-badge").classList.add("hidden");
+      timerSeconds = defaultSeconds;
+      updateTimerDisplay();
+    }
+
+    // Inicializar
+    initWeeklyCheckState();
+    updateHeaderDate();
+    render();
+  </script>
+</body>
+</html>
